@@ -1,0 +1,28 @@
+services:
+  muster:
+    build: .
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      MUSTER_AUTH: password
+      MUSTER_URL: ${MUSTER_URL:?Set the HTTPS address in .env}
+      MUSTER_ADMIN_HASH: ${MUSTER_ADMIN_HASH:?Generate an admin password as described in README.md}
+      MUSTER_NAS: ${MUSTER_NAS:-0}
+      MUSTER_NAS_NAME: ${MUSTER_NAS_NAME:-Server}
+      MUSTER_SPEEDTEST_HOURS: ${MUSTER_SPEEDTEST_HOURS:-}
+      MUSTER_SPEEDTEST_SERVER: ${MUSTER_SPEEDTEST_SERVER:-}  # optional: a LibreSpeed server number
+    volumes:
+      - muster-data:/data
+      - /proc/1/net/dev:/host/net_dev:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    restart: unless-stopped
+
+volumes:
+  muster-data:

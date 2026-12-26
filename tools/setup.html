@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Muster</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/setup.css">
+<script defer src="/setup.js"></script>
+</head>
+<body>
+<main>
+<header><div class="brand"><img src="/icon.svg" alt="" width="32" height="32">Muster</div><span class="sub">Local setup</span></header>
+<ol aria-label="Setup progress"><li>Connection</li><li>Monitoring</li><li>Review</li><li>Install</li></ol>
+<section>
+<form id="setup" autocomplete="off">
+<fieldset>
+<legend>How will devices connect?</legend>
+<p>Use one private HTTPS address that every device can reach.</p>
+<label class="choice"><input type="radio" name="mode" value="tailscale" checked><span><strong>Tailscale</strong><small>Sign in through your own tailnet.</small></span></label>
+<label class="choice"><input type="radio" name="mode" value="private"><span><strong>Private reverse proxy</strong><small>Use a local network or VPN with an admin password.</small></span></label>
+<label>Dashboard URL<input required type="url" name="url" pattern="https://.+" spellcheck="false"></label>
+<div id="tail">
+<label>Tailscale login<input name="owner" required placeholder="you@example.com" spellcheck="false"></label>
+<label class="choice"><input type="checkbox" id="source" checked><span><strong>Build from this checkout</strong><small>Use the current Git commit. No registry account needed.</small></span></label>
+<div id="registry"><label>Server image<input name="image" required placeholder="ghcr.io/your-github-name/muster/hub:latest" spellcheck="false"></label>
+<small>Use the full image name and tag from the release.</small></div>
+</div>
+<p id="privateNote" hidden>Setup builds from your Git checkout. Configure your proxy to forward HTTPS to port 8787 on the server’s loopback address.</p>
+</fieldset>
+<fieldset hidden disabled>
+<legend>Monitor this server?</legend>
+<p>Your hub can also report the server’s own readings.</p>
+<label class="choice"><input type="radio" name="monitor" value="yes" checked><span><strong>Include this server</strong><small>Show its resource usage alongside your computers.</small></span></label>
+<label class="choice"><input type="radio" name="monitor" value="no"><span><strong>Hub only</strong><small>Collect readings only from enrolled devices.</small></span></label>
+<div id="monitorFields">
+<label>Server display name<input name="name" value="Server" maxlength="63" required></label>
+<label>Hours between internet speed tests<input type="number" name="hours" value="0" min="0" max="9999" required></label>
+<small>Leave at 0 to disable tests. Enabled tests contact external servers and use bandwidth.</small>
+</div>
+</fieldset>
+<fieldset hidden disabled>
+<legend>Review your setup</legend>
+<p>Save an owner-only .env file in this project. Nothing will be installed until you run the next command.</p>
+<dl id="summary"></dl>
+<div id="credential" hidden>
+<label>One-time display of the admin password<input id="password" readonly spellcheck="false"></label>
+<button type="button" id="copyPassword">Copy password</button>
+<label class="choice"><input type="checkbox" id="saved"><span>I saved the password for the admin account.</span></label>
+</div>
+</fieldset>
+<fieldset hidden disabled>
+<legend>Ready to install</legend>
+<p>Run this from the same project folder. Replace the SSH account and server name. Choose a new directory for Muster.</p>
+<pre id="command">sh install-server.sh --new you@your-server /opt/muster</pre>
+<button type="button" id="copyCommand">Copy command</button>
+<p id="nextSteps"></p>
+<strong id="destination"></strong>
+<p>Open this address after installation and choose <b>Add a device</b>. You can now close this tab.</p>
+</fieldset>
+<p class="crit" id="error" role="alert"></p>
+<footer><button type="button" id="back">Back</button><button class="primary" id="next">Continue</button></footer>
+</form>
+</section>
+<p class="sub" id="privacy">Setup runs on this computer. No SSH credentials are collected.</p>
+</main>
+</body>
+</html>

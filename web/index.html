@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Muster">
+<title>Muster</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div><h1>Muster</h1><div id="updated" class="sub" role="status">Loading…</div></div>
+  <div class="actions"><a class="button" href="/settings">Settings</a><button id="add" type="button" class="primary">Add a device</button></div>
+</header>
+<main>
+  <nav id="devices" aria-label="Devices"></nav>
+  <p id="empty" class="sub" hidden>No devices yet. Press Add a device.</p>
+  <div id="detail" hidden>
+    <div class="bar">
+      <button id="back" type="button">‹ Devices</button>
+      <h2 id="title"></h2>
+      <div id="range" role="group" aria-label="History length">
+        <button type="button" data-range="hour" aria-pressed="true">Hour</button>
+        <button type="button" data-range="week" aria-pressed="false">7 days</button>
+        <button type="button" data-range="year" aria-pressed="false">1 year</button>
+        <button type="button" data-range="all" aria-pressed="false">All</button>
+      </div>
+    </div>
+    <div class="cards">
+      <section class="wide" id="alerts"></section>
+      <section id="cpu"></section><section id="gpu"></section><section id="ram"></section><section id="temp"></section>
+      <section id="net"></section><section id="disk"></section><section id="power"></section><section id="model"></section>
+      <section id="pcpu"></section><section id="pmem"></section>
+      <section id="timeline" aria-label="Device history"></section>
+      <section id="health" hidden></section>
+      <section class="wide" id="specs"></section>
+    </div>
+  </div>
+</main>
+<dialog id="addDialog" aria-labelledby="addHeading">
+  <h2 id="addHeading">Add a device</h2>
+  <div id="platforms" role="group" aria-label="Kind of computer">
+    <button type="button" data-platform="mac" aria-pressed="false">Mac</button>
+    <button type="button" data-platform="windows" aria-pressed="false">Windows PC</button>
+    <button type="button" data-platform="linux" aria-pressed="false">Linux</button>
+  </div>
+  <p id="addText"></p>
+  <pre id="command">Getting a code…</pre>
+  <p id="expiry" class="sub" role="status"></p>
+  <div class="buttons"><button id="copy" type="button">Copy</button><button id="done" type="button" class="primary">Done</button></div>
+</dialog>
+<script src="/platform.js"></script>
+<script src="/common.js"></script>
+<script src="/charts.js"></script>
+<script src="/speed.js"></script>
+<script src="/timeline.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

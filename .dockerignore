@@ -1,0 +1,14 @@
+*
+!VERSION
+!LICENSE
+!hub/
+!agent/
+!web/
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.db*
+**/*.key
+**/*.pem
+**/.DS_Store
+agent/temps

@@ -1,0 +1,31 @@
+services:
+  muster:
+    image: ${MUSTER_IMAGE:?Set MUSTER_IMAGE in .env}
+    container_name: muster
+    ports:
+      - "127.0.0.1:8787:8787"          # server loopback only; Tailscale Serve brings it to your devices
+    environment:
+      MUSTER_URL: ${MUSTER_URL:?Set MUSTER_URL in the .env file}
+      MUSTER_OWNER: ${MUSTER_OWNER:?Set MUSTER_OWNER in the .env file}
+      MUSTER_PROXY_KEY: ${MUSTER_PROXY_KEY:?Set MUSTER_PROXY_KEY in the .env file}
+      MUSTER_NAS: ${MUSTER_NAS:-1}
+      MUSTER_NAS_NAME: ${MUSTER_NAS_NAME:-Server}
+      MUSTER_GITHUB_REPO: ${MUSTER_GITHUB_REPO:-}    # optional: Check for updates (see README)
+      MUSTER_GITHUB_TOKEN: ${MUSTER_GITHUB_TOKEN:-}
+      MUSTER_SPEEDTEST_HOURS: ${MUSTER_SPEEDTEST_HOURS:-}    # optional: 6 if empty, 0 turns the test off
+      MUSTER_SPEEDTEST_SERVER: ${MUSTER_SPEEDTEST_SERVER:-}  # optional: a LibreSpeed server number
+    volumes:
+      - muster-data:/data              # enrolled devices and history
+      - /proc/1/net/dev:/host/net_dev:ro        # the server's network counters
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    restart: unless-stopped
+
+volumes:
+  muster-data:

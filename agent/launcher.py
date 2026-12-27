@@ -18,6 +18,7 @@ PLATFORM = {"win32": "windows", "linux": "linux", "darwin": "mac"}[sys.platform]
 LIMIT = 1000000
 CHECK_INTERVAL = 3600
 TRIAL_TIMEOUT = 180
+TRIAL_LIMIT = 2
 
 
 def verify(certificate, data, signature):
@@ -124,15 +125,24 @@ class Updates:
         package = authenticate(envelope, self.pin)
         if package["sequence"] <= self.state["highest"]:
             return False
-        self.save(highest=package["sequence"], pending=envelope)
+        self.save(highest=package["sequence"], pending=envelope, tries=0)
         return True
 
     def select(self):
         pending = self.state.get("pending")
         if pending:
-            # Consume the trial before running any new code. A crash boots the last good version.
-            self.save(pending=None, rollback=True)
-            package = authenticate(pending, self.pin)
+            # Count the try before running any new code. A reboot or logout can interrupt a good
+            # release, so it gets a second try. After that, the last good version boots.
+            tries = self.state.get("tries", 0) + 1
+            if tries < TRIAL_LIMIT:
+                self.save(tries=tries)
+            else:
+                self.save(pending=None, rollback=True)
+            try:
+                package = authenticate(pending, self.pin)
+            except Exception:
+                self.save(pending=None, rollback=True)
+                raise
             self.trial = pending
             return package
         if self.state["active"]:
@@ -153,7 +163,7 @@ class Updates:
         now = time.monotonic()
         if self.trial:
             if now - self.started >= 30:
-                self.save(active=self.trial, rollback=False)
+                self.save(active=self.trial, pending=None, rollback=False)
                 self.trial = None
                 self.watchdog.cancel()
                 print("Agent update confirmed", flush=True)

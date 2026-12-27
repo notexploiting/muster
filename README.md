@@ -581,9 +581,12 @@ source code only. Tailscale installations still require the configured owner.
   keeps its identity, configuration and backlog. The login item, user service or scheduled task restarts
   it. Allow several minutes on Windows.
 - **Rolled back** means the trial did not confirm. It must send a successful report at
-  least 30 seconds after starting and within three minutes. A crash or timeout before
-  confirmation returns to the previous working code on restart. Publish a higher release
-  number to retry. A later failure after confirmation does not trigger rollback.
+  least 30 seconds after starting and within three minutes. A crash, timeout or reboot
+  before confirmation gives the release one more try on the next start. If that also ends
+  early, the agent returns to the previous working code. Publish a higher release number
+  to retry. A later failure after confirmation does not trigger rollback. Agents installed
+  from version 0.9.0 or earlier roll back after the first try. Reinstall them to get the
+  second one.
 - **Check failed** means the download or verification failed. The current agent keeps
   running and retries later. **Manual** means the device has not reported an active updater.
 

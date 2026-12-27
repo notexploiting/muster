@@ -33,6 +33,11 @@ Choose how devices connect and whether to monitor the server. For a private prox
 save the generated admin password before continuing. Review the settings and save
 the local `.env`. If you prefer terminal prompts, use `python3 configure.py` instead.
 
+For automatic agent updates with a source build, check out the release tag and
+download its matching `agent-release.json` from GitHub Releases into `hub/` before
+installing. The installer verifies the signatures and includes the manifest.
+Without it, the server installs agents that require manual updates.
+
 Run the command shown at the end of setup, replacing the SSH destination and folder.
 
 ```bash
@@ -367,6 +372,13 @@ your computer copy the committed build files over SSH. Keep your server's existi
 
 ```bash
 git archive HEAD LICENSE Dockerfile .dockerignore compose.private.yaml VERSION hub agent web | ssh you@your-server 'cd /opt/muster && tar -xf -'
+```
+
+If you use signed agents, replace the previous manifest before rebuilding. From
+the same clean release checkout with its matching download in `hub/`, run
+
+```bash
+python3 -m tools.verify_release && scp hub/agent-release.json you@your-server:/opt/muster/hub/
 ```
 
 For a private reverse proxy, rebuild and restart over SSH.

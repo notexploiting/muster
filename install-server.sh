@@ -46,6 +46,13 @@ main() {
 
   if [ "$operation" = private ] || [ "$operation" = source ]; then
     git archive --output="$control/source.tar" HEAD LICENSE Dockerfile .dockerignore compose.private.yaml VERSION hub agent web
+    if [ -f hub/agent-release.json ]; then
+      # The release manifest is distributed separately from the tagged source.
+      [ ! -L hub/agent-release.json ] || fail "Use a regular release manifest file."
+      git diff --quiet HEAD -- agent VERSION tools/release-cert.sha256 || fail "Use a clean release checkout."
+      python3 -m tools.verify_release
+      COPYFILE_DISABLE=1 tar --no-xattrs -rf "$control/source.tar" hub/agent-release.json
+    fi
   fi
   staging=$(remote 'mktemp -d')
   # Without the Mac's own file labels, which a Linux tar warns about.

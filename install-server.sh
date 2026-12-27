@@ -26,7 +26,7 @@ main() {
   esac
   cd "$(dirname "$0")"
   files="compose.yaml setup.sh update.sh serve.sh .env"
-  if [ "$operation" = new ] && grep -q '^MUSTER_ADMIN_HASH=.' .env && ! grep -q '^MUSTER_OWNER=.' .env; then
+  if [ "$operation" = new ] && grep -Eq '^MUSTER_(SETUP|ADMIN)_HASH=.' .env && ! grep -q '^MUSTER_OWNER=.' .env; then
     [ -z "$account" ] || fail "The source build takes no registry account."
     operation=private
     files="setup.sh .env"

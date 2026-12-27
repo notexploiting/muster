@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Change password | Muster</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="login account">
+<main>
+  <div class="brand"><img src="/icon.svg" width="36" height="36" alt="">Muster</div>
+  <h1>Change password</h1>
+  <form method="post" action="/account">
+    <div role="alert"><!--error--></div>
+    <label>Username<input name="username" value="USERNAME" autocomplete="username" spellcheck="false" autocapitalize="none" maxlength="32" required></label>
+    <label>Current password<input name="current" type="password" autocomplete="current-password" required></label>
+    <label>New password<input name="new" type="password" autocomplete="new-password" minlength="15" maxlength="256" required>
+      <span class="sub">Use at least 15 characters.</span>
+    </label>
+    <label>Confirm new password<input name="confirm" type="password" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+    <div class="sub">Saving signs you out on every device. Agents keep reporting.</div>
+    <button class="primary">Save changes</button>
+    <a href="/settings">Cancel</a>
+  </form>
+</main>
+</body>
+</html>

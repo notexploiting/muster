@@ -1,5 +1,5 @@
 """Routes and access checks, independent of the HTTP server."""
-import hashlib, hmac, json, re, secrets
+import hmac, json, re, secrets
 from collections import deque
 from pathlib import Path
 from threading import Lock
@@ -7,7 +7,7 @@ from time import monotonic
 from typing import NamedTuple
 from urllib.parse import parse_qs, urlsplit
 
-from hub import updates
+from hub import account, updates
 from hub.pairing import Pairing
 from hub.bundle import build, releases
 from hub.storage import PLATFORMS, BadCode, BadReport, Removed, UnknownToken
@@ -86,7 +86,7 @@ class AttemptLimit:
 
 class App:
     def __init__(self, store, root, public_url, owner, repo=None, token=None, fetch=updates.fetch,
-                 key=None, admin_hash=None):
+                 key=None, admin_hash=None, first_run=False):
         """Without an owner or admin hash the hub runs in development mode: no login is required, local origins are accepted.
         key, when set, must be the first part of every path. Tailscale Serve adds it, so that nobody can
         reach the port another way and send a made-up login header."""
@@ -97,6 +97,7 @@ class App:
         self.pair_limit = AttemptLimit()
         self.pairing = Pairing()
         self.admin_hash = admin_hash
+        self.first_run = first_run
         self.dev = owner is None and admin_hash is None
         self._prefix = None if key is None else ("/%s/" % key).encode()
         self.store, self.root, self.owner = store, Path(root), owner
@@ -148,8 +149,19 @@ class App:
             return None
         session = next((v for item in headers.get("cookie", "").split(";")
                         for k, _, v in [item.strip().partition("=")] if k == "__Host-muster"), "")
+        saved = account.current(self.store)
         with self.session_lock:
-            valid = self.sessions.get(session, 0) > monotonic()
+            expiry, identity = self.sessions.get(session, (0, None))
+            valid = expiry > monotonic() and identity == saved
+        creating = self.first_run and saved is None
+        if path == "/account" and (creating or valid):
+            return self._account(method, headers, body, saved, creating, setup)
+        if creating:
+            if method == "GET" and path in ("/", "/login", "/settings", "/setup"):
+                return redirect("/account?setup" if setup or path == "/setup" else "/account")
+            return fail(401, "Create the administrator account first.")
+        if path == "/account":
+            return redirect("/login") if method == "GET" else fail(401, "Sign in first.")
         if method == "GET" and path == "/login":
             return redirect(destination) if valid else self._login_page(setup=setup)
         if method == "POST" and path in ("/login", "/logout"):
@@ -161,7 +173,7 @@ class App:
                 return redirect("/login", COOKIE + "; Max-Age=0")
             if headers.get("content-type", "").split(";")[0] != "application/x-www-form-urlencoded":
                 return fail(415, "expected form data")
-            status = self.login_limit.check(lambda: self._credentials(body))
+            status = self.login_limit.check(lambda: self._credentials(body, saved))
             if status:
                 return self._login_page(status, setup)
             token = secrets.token_hex(32)
@@ -170,10 +182,10 @@ class App:
                 now = monotonic()
                 while self.sessions:
                     oldest = next(iter(self.sessions))
-                    if self.sessions[oldest] > now and len(self.sessions) < 64:
+                    if self.sessions[oldest][0] > now and len(self.sessions) < 64:
                         break
                     del self.sessions[oldest]
-                self.sessions[token] = now + SESSION_SECONDS
+                self.sessions[token] = (now + SESSION_SECONDS, saved)
             return redirect(destination, COOKIE + token + "; Max-Age=%d" % SESSION_SECONDS)
         if not valid:
             if method == "GET" and path == "/setup":
@@ -183,17 +195,62 @@ class App:
             return fail(401, "admin login required")
         return None
 
-    def _credentials(self, body):
+    def _credentials(self, body, saved):
         try:
             form = parse_qs(body.decode(), max_num_fields=2, errors="strict")
         except ValueError:
             return False
         password = form.get("password", [""])[0]
-        matches = hmac.compare_digest(hashlib.sha256(password.encode()).hexdigest(), self.admin_hash)
-        return bool(password) and matches and form.get("username") == ["admin"]
+        return (account.verify(saved, self.admin_hash, password)
+                and form.get("username") == [saved[0] if saved else "admin"])
+
+    def _account(self, method, headers, body, saved, creating, setup):
+        page = self._file(self.root / "web/account.html", "text/html; charset=utf-8")
+        if page.status != 200:
+            return page
+        html = page.body.replace(b"USERNAME", saved[0].encode() if saved else b"admin")
+        if creating:
+            html = (html.replace(b"Change password", b"Create administrator account")
+                    .replace(b"Current password", b"One-time setup code")
+                    .replace(b"current-password", b"one-time-code")
+                    .replace(b"Save changes", b"Create account")
+                    .replace(b'<a href="/settings">Cancel</a>', b""))
+        if setup:
+            html = html.replace(b'action="/account"', b'action="/account?setup"')
+
+        def show(status=200, message=""):
+            return page._replace(status=status, body=html.replace(b"<!--error-->", message.encode()))
+
+        if method == "GET":
+            return show()
+        if method != "POST" or headers.get("origin") not in self.origins:
+            return fail(403, "wrong origin")
+        if headers.get("content-type", "").split(";")[0] != "application/x-www-form-urlencoded":
+            return fail(415, "expected form data")
+        try:
+            fields = dict(parse_qs(body.decode(), max_num_fields=4, errors="strict"))
+            username, current, new, confirm = (fields[k][0] for k in ("username", "current", "new", "confirm"))
+        except (ValueError, KeyError):
+            return show(400, "Complete all four fields.")
+        status = self.login_limit.check(lambda: account.verify(saved, self.admin_hash, current))
+        if status == 429:
+            return show(429, "Too many attempts. Try again in a minute.")
+        if status:
+            return show(401, "Incorrect setup code." if creating else "Incorrect current password.")
+        if current == new:
+            return show(400, "Choose a different password.")
+        try:
+            account.save(self.store, saved, username, new, confirm)
+        except ValueError as error:
+            return show(400, str(error))
+        with self.session_lock:
+            self.sessions.clear()
+        return redirect("/login?setup" if setup else "/login", COOKIE + "; Max-Age=0")
 
     def _login_page(self, status=200, setup=False):
         page = self._file(self.root / "web/login.html", "text/html; charset=utf-8")
+        if account.current(self.store):
+            page = page._replace(body=page.body.replace(b'value="admin"', b"").replace(b" required autofocus", b" required"))
         if setup:
             page = page._replace(body=page.body.replace(b'action="/login"', b'action="/login?setup"')
                                  .replace(b"Sign in to your dashboard", b"Sign in to connect a device"))
@@ -212,6 +269,9 @@ class App:
         if path in PAGES:
             name, kind = PAGES[path]
             page = self._file(self.root / "web" / name, kind)
+            if self.admin_hash and path == "/settings":
+                page = page._replace(body=page.body.replace(b"<!--account-->",
+                    b'<a class="button" href="/account">Change password</a>'))
             if self.admin_hash and path in ("/", "/settings", "/setup"):
                 return page._replace(body=page.body.replace(b"<!--logout-->", (
                     b'<form method="post" action="/logout"><button>Sign out</button></form>')))

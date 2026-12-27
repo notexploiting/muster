@@ -11,6 +11,7 @@ RUN mkdir /out && tar -xzf /tmp/librespeed.tar.gz -C /out librespeed-cli LICENSE
 
 FROM python:3.12-slim
 WORKDIR /app
+RUN python -m pip install --no-cache-dir --only-binary=:all: argon2-cffi==25.1.0
 COPY hub ./hub
 COPY agent ./agent
 COPY web ./web

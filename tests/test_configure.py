@@ -25,7 +25,7 @@ class ConfigureTest(unittest.TestCase):
         password = output.call_args_list[1][0][0]
         self.assertEqual(stat.S_IMODE(self.env.stat().st_mode), 0o600)
         self.assertNotIn(password, self.env.read_text())
-        self.assertIn("MUSTER_ADMIN_HASH=" + hashlib.sha256(password.encode()).hexdigest(), self.env.read_text())
+        self.assertIn("MUSTER_SETUP_HASH=" + hashlib.sha256(password.encode()).hexdigest(), self.env.read_text())
         self.assertIn("MUSTER_NAS=0", self.env.read_text())
 
     def test_tailscale(self):

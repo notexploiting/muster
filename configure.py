@@ -36,7 +36,7 @@ def settings(ask):
         values["MUSTER_PROXY_KEY"] = secrets.token_hex(32)
     else:
         password = secrets.token_hex(32)
-        values["MUSTER_ADMIN_HASH"] = hashlib.sha256(password.encode()).hexdigest()
+        values["MUSTER_SETUP_HASH"] = hashlib.sha256(password.encode()).hexdigest()
     monitor = field("monitor", "Monitor this server (yes/no)? ", "yes|no")
     values["MUSTER_NAS"] = "1" if monitor == "yes" else "0"
     if monitor == "yes":
@@ -63,7 +63,7 @@ def configure(folder, browser=False):
     except (ValueError, FileExistsError) as error:
         raise SystemExit(str(error))
     if password:
-        print("Save this password for admin. It is displayed only once.")
+        print("Save this one-time setup code. Enter it when you create your administrator account.")
         print(password)
         print("Next, run sudo docker compose -p muster-private -f compose.private.yaml up -d --build")
     else:

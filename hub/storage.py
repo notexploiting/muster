@@ -34,10 +34,12 @@ TIMELINE_TABLES = (
 )
 # Enrolment used to read the clock twice for added_at and cleared_at. Allow a millisecond
 # between them, but leave the event out if the device's history was cleared later.
+ADMIN_TABLE = ("CREATE TABLE IF NOT EXISTS administrator("
+               "id INTEGER PRIMARY KEY CHECK(id=1), username TEXT NOT NULL, password_hash TEXT NOT NULL)")
 UPGRADES = [(SPEED_TABLE,), TIMELINE_TABLES + (
     "INSERT INTO events(device_id, t, text) SELECT id, added_at, 'Device added' FROM devices "
     "WHERE cleared_at <= added_at + 0.001",
-)]
+), (ADMIN_TABLE,)]
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL,
   token_hash TEXT UNIQUE, serial TEXT UNIQUE, added_at REAL NOT NULL, last_seen REAL, agent_version TEXT,
@@ -54,7 +56,7 @@ CREATE TABLE IF NOT EXISTS minutes(device_id TEXT, t INTEGER, cpu REAL, gpu REAL
 CREATE TABLE IF NOT EXISTS hours(device_id TEXT, t INTEGER, cpu REAL, gpu REAL, ram REAL,
   temp REAL, cpu_max REAL, gpu_max REAL, ram_max REAL, temp_max REAL, n INTEGER NOT NULL,
   PRIMARY KEY(device_id, t));
-""" + SPEED_TABLE + ";\n" + ";\n".join(TIMELINE_TABLES) + ";\n"
+""" + SPEED_TABLE + ";\n" + ";\n".join(TIMELINE_TABLES) + ";\n" + ADMIN_TABLE + ";\n"
 
 
 class BadCode(Exception):

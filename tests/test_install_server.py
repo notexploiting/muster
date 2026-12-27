@@ -103,7 +103,7 @@ class InstallServerTest(unittest.TestCase):
             self.assertFalse(self.folder.exists())
 
     def test_private_build_uses_only_committed_build_files(self):
-        self.source_install("MUSTER_ADMIN_HASH=example")
+        self.source_install("MUSTER_SETUP_HASH=example")
         self.assertEqual(self.made()[-1], "docker compose -p muster-private -f compose.private.yaml up -d --build")
         self.assertFalse(self.made(("tailscale",)))
 

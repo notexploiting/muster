@@ -31,7 +31,7 @@ function show(index) {
   if(step !== 2) {
     $("password").value = "";
     $("saved").checked = false;
-    $("copyPassword").textContent = "Copy password";
+    $("copyPassword").textContent = "Copy setup code";
     ticket = null;
   }
   choices();
@@ -67,7 +67,7 @@ function review(data, result) {
   $("password").value = result.password || "";
   $("destination").textContent = result.url;
   $("nextSteps").textContent = result.password ?
-    "Forward HTTPS to 127.0.0.1 on port 8787 with your reverse proxy. Sign in as admin using the saved password." :
+    "Forward HTTPS to 127.0.0.1 on port 8787 with your reverse proxy. Open the dashboard and enter the setup code to create your administrator account." :
     data.image === "muster:local" ? "The server will build the checked-out release. Sign in with Tailscale." :
     "Use a public image or append your GitHub username to the command for a private image. Sign in with Tailscale.";
   show(2);

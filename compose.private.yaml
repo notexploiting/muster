@@ -6,7 +6,8 @@ services:
     environment:
       MUSTER_AUTH: password
       MUSTER_URL: ${MUSTER_URL:?Set the HTTPS address in .env}
-      MUSTER_ADMIN_HASH: ${MUSTER_ADMIN_HASH:?Generate an admin password as described in README.md}
+      MUSTER_SETUP_HASH: ${MUSTER_SETUP_HASH:-}
+      MUSTER_ADMIN_HASH: ${MUSTER_ADMIN_HASH:-}
       MUSTER_NAS: ${MUSTER_NAS:-0}
       MUSTER_NAS_NAME: ${MUSTER_NAS_NAME:-Server}
       MUSTER_SPEEDTEST_HOURS: ${MUSTER_SPEEDTEST_HOURS:-}

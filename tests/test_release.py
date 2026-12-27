@@ -14,7 +14,7 @@ PRIVATE = {
     "Synology DDNS name": r"[a-z0-9-]+\.(myds\.me|synology\.me)",
     "access token": r"\b(?:gh[pousr]_|github_pat_|tskey-)[A-Za-z0-9_-]{16,}",
     "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    "configured secret": r"(?m)^MUSTER_(?:PROXY_KEY|GITHUB_TOKEN|ADMIN_HASH)=.{16,}$",
+    "configured secret": r"(?m)^MUSTER_(?:PROXY_KEY|GITHUB_TOKEN|ADMIN_HASH|SETUP_HASH)=.{16,}$",
 }
 
 

@@ -63,7 +63,7 @@ class SetupWebTest(unittest.TestCase):
         self.assertTrue(self.server.done)
         self.assertEqual(stat.S_IMODE(self.env.stat().st_mode), 0o600)
         self.assertNotIn(new["password"], self.env.read_text())
-        self.assertIn(hashlib.sha256(new["password"].encode()).hexdigest(), self.env.read_text())
+        self.assertIn("MUSTER_SETUP_HASH=" + hashlib.sha256(new["password"].encode()).hexdigest(), self.env.read_text())
         self.request("/save", 403, {"ticket": new["ticket"]})
 
     def test_tailscale_and_existing_setup(self):

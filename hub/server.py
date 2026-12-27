@@ -97,15 +97,17 @@ def create(argv):
     url, owner = os.environ.get("MUSTER_URL"), os.environ.get("MUSTER_OWNER")
     mode = os.environ.get("MUSTER_AUTH", "tailscale")
     admin_hash = key = None
+    setup_hash = None
     if dev:
         owner = None
     elif not url or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/?", url):
         raise SystemExit("Set MUSTER_URL to an HTTPS hostname with an optional port.")
     elif mode == "password":
         owner = None
-        admin_hash = os.environ.get("MUSTER_ADMIN_HASH", "")
-        if not re.fullmatch(r"[0-9a-f]{64}", admin_hash):
-            raise SystemExit("Generate MUSTER_ADMIN_HASH as described in the README.")
+        setup_hash = os.environ.get("MUSTER_SETUP_HASH") or None
+        admin_hash = os.environ.get("MUSTER_ADMIN_HASH") or None
+        if bool(setup_hash) == bool(admin_hash) or not re.fullmatch(r"[0-9a-f]{64}", setup_hash or admin_hash):
+            raise SystemExit("Configure exactly one setup code or existing administrator hash.")
     elif mode == "tailscale" and owner:
         key = os.environ.get("MUSTER_PROXY_KEY", "")
         admin_hash = os.environ.get("MUSTER_ADMIN_HASH") or None
@@ -131,7 +133,7 @@ def create(argv):
     httpd = ThreadingHTTPServer(address, Handler)
     url = url or "http://127.0.0.1:%d" % httpd.server_address[1]
     store = Store(str(data / "muster.db"))
-    app = App(store, ROOT, url, owner, admin_hash=admin_hash,
+    app = App(store, ROOT, url, owner, admin_hash=admin_hash or setup_hash, first_run=bool(setup_hash),
               repo=os.environ.get("MUSTER_GITHUB_REPO"), token=os.environ.get("MUSTER_GITHUB_TOKEN"), key=key)
     httpd.RequestHandlerClass = type("Handler", (Handler,), {"app": app})
     httpd.app = app

@@ -127,3 +127,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--page);border:1p
 .setup #message:empty{display:none}
 .setup form[action="/logout"]{margin-top:8px}
 .setup #dashboard{display:flex;justify-content:center;margin-top:16px}
+
+.account main{width:min(100%,440px)}
+.account a{text-align:center;color:var(--ink2)}
+.account .sub{font-weight:400}

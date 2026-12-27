@@ -30,7 +30,7 @@ python3 configure.py --web
 Open the private link from the terminal if the browser does not open. The wizard
 listens on this computer only. The link expires in 15 minutes or when setup finishes.
 Choose how devices connect and whether to monitor the server. For a private proxy,
-save the generated admin password before continuing. Review the settings and save
+save the one-time setup code before continuing. Review the settings and save
 the local `.env`. If you prefer terminal prompts, use `python3 configure.py` instead.
 
 For automatic agent updates with a source build, check out the release tag and
@@ -59,7 +59,7 @@ Run the reverse proxy on the server host. Give the server a private DNS name and
 the accounts running the agents. This setup builds from source and uses one administrator.
 The hub allows 20 failed passwords and 20 enrollment attempts per minute across the
 installation. If locked out, wait one minute. Device reports continue during a lockout.
-Sign in as `admin` using the generated password. Choose **Sign out** on the dashboard
+Choose **Sign out** on the dashboard
 or in Settings to end that browser session. Sessions expire after 12 hours or when the
 hub restarts. HTTP Basic authentication is no longer accepted. Agents keep using
 their existing device tokens.
@@ -76,7 +76,7 @@ ssh you@your-server
 ```
 
 On the server over SSH, run the setup assistant and choose `private`. Enter your
-HTTPS address, such as `https://muster.example.com`. Save the generated password in
+HTTPS address, such as `https://muster.example.com`. Save the one-time setup code in
 a password manager. Setup creates an owner-only `.env` file and refuses to overwrite it.
 
 ```bash
@@ -84,11 +84,6 @@ cd /opt/muster
 python3 configure.py
 sudo docker compose -p muster-private -f compose.private.yaml up -d --build
 ```
-
-To rotate the password, generate a new random password with `openssl rand -hex 32`.
-Replace `MUSTER_ADMIN_HASH` with the lowercase SHA-256 digest of those 64 characters
-without a trailing newline and rerun Compose. Use a randomly generated secret because
-the hash format assumes a high-entropy password.
 
 **Forward HTTPS** from the entire site to the loopback port, preserving Authorization and Origin.
 For example, with Caddy and a certificate already configured for the site, use this directive
@@ -98,10 +93,39 @@ inside the site block:
 reverse_proxy 127.0.0.1:8787
 ```
 
-Open the HTTPS address and sign in as `admin`. The installer and agent downloads are
+Open the HTTPS address. Enter your setup code, choose a username and enter your new
+password twice. Use 15 to 256 characters. Select **Create account**, then sign in.
+Once you have created the account, the code cannot be reused on this database.
+The installer and agent downloads are
 available to anyone on this network. Enrollment requires a single-use code and reports
 require a device token. Skip to [Add a device](#add-a-device).
 See [Update](#update) for source builds.
+
+## Change or recover your password
+
+Open **Settings ? Change password**. Enter the current password and your new password
+twice. You can also change the username. Saving signs out every browser. Agents keep
+their existing tokens and continue reporting.
+
+On an existing password installation, sign in as `admin` with your original generated
+password first. Keep the original configuration and data volume. After changing the
+password, the database holds the username and Argon2id hash. Protect backups and
+remember that restoring an older database also restores its login state.
+
+If you lose the password or setup code, sign in to the server over SSH and run the
+recovery command inside the running hub. For the private Compose installation, use
+
+```bash
+ssh -t you@your-server
+cd /opt/muster
+sudo docker compose -p muster-private -f compose.private.yaml exec muster python -m hub.account
+```
+
+For the standard Compose installation with password sign-in enabled, use
+`sudo docker compose -p muster exec muster python -m hub.account` from the server
+directory instead. The command shows the existing username and prompts privately
+for a new password. If setup was never completed, it creates the account as `admin`.
+No restart is needed.
 
 ## Optional dashboard password with Tailscale
 
@@ -482,7 +506,8 @@ marks them "update available". Delete PCs before going back to one.
 If the newer version had upgraded the database, the older one will not start, and its log says
 "last used by a newer version of Muster". Restoring the copy loses everything recorded since
 the upgrade. If you upgraded from a release with speed tests to one with device history,
-the copy is `muster.db.v2.bak`. Use the version in your backup's name in the command below.
+the copy is `muster.db.v2.bak`. Upgrading from 0.8.0 to the administrator account
+schema creates `muster.db.v3.bak`. Use the version in your backup's name below.
 
 ```bash
 ssh -t you@your-server "sudo -H env PATH=/usr/local/bin:/usr/bin:/bin sh -c 'cd /opt/muster && docker compose -p muster stop && docker run --rm -v muster_muster-data:/data python:3.12-slim cp /data/muster.db.v2.bak /data/muster.db && docker run --rm -v muster_muster-data:/data python:3.12-slim rm -f /data/muster.db-wal /data/muster.db-shm && docker compose -p muster up -d'"
@@ -679,7 +704,10 @@ ssh -t you@your-server "sudo -H env PATH=/usr/local/bin:/usr/bin:/bin sh -c 'cd 
 ## Working on Muster
 
 ```bash
-/usr/bin/python3 -m unittest discover -s tests -t .
+/usr/bin/python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install argon2-cffi==25.1.0
+python3 -m unittest discover -s tests -t .
 ```
 
 On Windows, run the agent's tests (the server's tests expect a Linux or Mac system):

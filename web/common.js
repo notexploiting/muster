@@ -38,8 +38,10 @@ function showCommand(){
   for(const b of $("platforms").children)b.setAttribute("aria-pressed",b.dataset.platform===chosen);
   $("addText").textContent=text||ADD_TEXT[chosen]||"Choose the kind of computer to add.";
   $("command").hidden=!chosen;
-  $("command").textContent=failed?"Could not get a code. Is the dashboard reachable?":command||"Getting a code…";
-  $("expiry").textContent=command?"Works once, until "+clock(made.expires_at)+".":"";
+  $("command").textContent=failed?"Could not reach the server. Reopen this dialog to try again.":command||"Getting the command…";
+  $("expiry").textContent=command?(adding.remove?"This removes local files. Retire the device separately to keep its history.":
+    "Sign in at /setup and enter the code shown in the terminal. "+
+    (made.signed?"Signed agent updates are automatic.":"This server has no signed release. Updates will be manual.")):"";
   $("copy").disabled=!command;$("copy").textContent="Copy"}
 // With a platform (bringing a device back), only that command is offered. Without one, the
 // browser's own kind starts selected, as a suggestion: the command may be for another computer.
@@ -53,9 +55,21 @@ async function addDevice(heading,text,platform){
     b.classList.toggle("suggested",mine);
     b.replaceChildren(({mac:"Mac",windows:"Windows PC",linux:"Linux"})[b.dataset.platform],...(mine?[el("small",null,"Matches this browser")]:[]))}
   showCommand();$("addDialog").showModal();
-  try{const made=await post("/api/codes");if(turn!==asked)return;adding.made=made}
+  try{const made=await getJSON("/api/setup/commands");if(turn!==asked)return;adding.made=made}
   catch(e){console.warn(e);if(turn!==asked)return;adding.failed=true}
   showCommand()}
+function uninstallDevice(device){
+  ++asked;
+  const commands={
+    mac:'sh "$HOME/Library/Application Support/Muster/uninstall.sh"',
+    linux:'sh "$HOME/.local/share/muster-agent/agent/linux/uninstall.sh"',
+    windows:'powershell -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\\Muster\\uninstall.ps1"'};
+  const text=device.kind==="windows"?"Run on this PC in PowerShell as administrator.":
+    "Run in Terminal on this device as the user who installed Muster.";
+  adding={chosen:device.kind,text,remove:true,made:{commands}};
+  $("addHeading").textContent="Uninstall from "+device.name;
+  $("platforms").hidden=true;
+  showCommand();$("addDialog").showModal()}
 for(const b of $("platforms").children)b.onclick=()=>{adding.chosen=b.dataset.platform;showCommand()};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("command").textContent);$("copy").textContent="Copied"}
   catch(e){getSelection().selectAllChildren($("command"));$("copy").textContent="Selected: copy it now"}};

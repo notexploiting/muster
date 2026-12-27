@@ -119,3 +119,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--page);border:1p
 .login [role=alert]:empty{display:none}
 .login button.primary{min-height:46px;background:#1765bf;border-color:#1765bf;color:white;font-weight:600}
 .login button.primary:hover{background:#12549f}
+
+.setup #step{margin:24px 0 4px}
+.setup h1{margin-top:0}
+.setup #code{font:600 22px monospace;letter-spacing:.12em;text-transform:uppercase}
+.setup #details{padding:14px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere;background:var(--page)}
+.setup #message:empty{display:none}
+.setup form[action="/logout"]{margin-top:8px}
+.setup #dashboard{display:flex;justify-content:center;margin-top:16px}

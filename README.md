@@ -209,10 +209,22 @@ Use [Quick start](#quick-start-for-a-new-server) above, or use terminal prompts.
 
 For Tailscale installations, sign in to Tailscale as the dashboard owner first.
 
-Press **Add a device** and choose **Mac**, **Windows PC** or **Linux**. The kind matching your browser is
-selected for you, but the command can be for any computer: copy it to the one you are adding.
-The code works once, for 10 minutes. Each installer checks the operating system before it changes
-anything.
+1. On the dashboard, choose **Add a device** and select **Mac**, **Windows PC** or **Linux**.
+   Copy the command and run it on the computer you want to monitor. The command contains
+   your server address and can be reused on other computers running the same operating system.
+2. Leave the terminal open. The installer prints an eight-character code and tries to open
+   the server's **/setup** page. If the computer has no browser, open the printed address
+   on another trusted device. Sign in if prompted. An existing session works too.
+3. Enter the code within 10 minutes. Check the computer name and platform before choosing
+   **Connect device**. Only approve an installer you started. Choosing **Decline** stops it.
+   If the request expires or the hub restarts, run the same command again.
+4. Wait for **Device connected** and check the update mode. Signed releases enable
+   automatic updates by default. If the page shows **Manual**, see
+   [Automatic agent updates](#automatic-agent-updates).
+
+The agent stores its own device token. On shared computers, approve from a trusted
+device or choose **Sign out** after setup. For an upgrade, use the original account and hub address and
+install over the existing agent to keep its history.
 
 ### A Mac
 
@@ -488,6 +500,11 @@ Open **Settings** on the dashboard.
 - **Clear history** erases one device's charts and keeps the device.
 - **Delete** erases everything about a device, including its serial number, and stops its agent.
 
+Choose **Uninstall instructions** next to a computer to copy its removal command.
+Run it on that computer. This works even if the server is offline once you have the
+command. Removing local files leaves the history on the server. Use **Retire** to
+remove the computer from the active list.
+
 On Linux, remove the service and its local data from the same account over SSH.
 The uninstaller leaves login lingering unchanged. To preserve identity when updating,
 run the new enrollment command over the existing installation instead.
@@ -679,9 +696,7 @@ put `MUSTER_PORT=8790` before the command for another port.
 
 Run these in the Muster folder.
 
-**Do not run a test dashboard's install command** on a Mac that reports to the real
-dashboard: it installs over the real agent and moves that Mac to the test dashboard. Run the
-test agent from its own folder instead.
+Use a separate folder for the test agent. Keep the installed agent on its original server.
 
 1. In one Terminal window, start the test dashboard:
 
@@ -689,15 +704,14 @@ test agent from its own folder instead.
    MUSTER_PORT=8790 /usr/bin/python3 -m hub.server --dev
    ```
 
-2. Open `http://127.0.0.1:8790` and press **Add a device**. Copy only the code at the end of the
-   command it shows.
-3. In a second window, enrol the test agent, with that code in place of `CODE`:
+2. In a second window, start setup for the test agent.
 
    ```bash
-   /usr/bin/python3 -m agent.enrol http://127.0.0.1:8790 CODE --home ~/muster-test-agent
+   /usr/bin/python3 -m agent.enrol http://127.0.0.1:8790 setup --home ~/muster-test-agent
    ```
 
-4. Start it:
+3. Enter the printed code at `http://127.0.0.1:8790/setup` and approve the device.
+4. Start the test agent to send its first report.
 
    ```bash
    /usr/bin/python3 -m agent.main --home ~/muster-test-agent

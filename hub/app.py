@@ -8,6 +8,7 @@ from typing import NamedTuple
 from urllib.parse import parse_qs, urlsplit
 
 from hub import updates
+from hub.pairing import Pairing
 from hub.bundle import build, releases
 from hub.storage import PLATFORMS, BadCode, BadReport, Removed, UnknownToken
 
@@ -18,6 +19,8 @@ PAGES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/app.js": ("app.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8"),
          "/icon.svg": ("icon.svg", "image/svg+xml"),
+         "/setup": ("setup.html", "text/html; charset=utf-8"),
+         "/setup.js": ("setup.js", "text/javascript; charset=utf-8"),
          "/settings": ("settings.html", "text/html; charset=utf-8"),
          "/settings.js": ("settings.js", "text/javascript; charset=utf-8"),
          "/common.js": ("common.js", "text/javascript; charset=utf-8"),
@@ -91,6 +94,8 @@ class App:
         self.sessions = {}
         self.session_lock = Lock()
         self.enrol_limit = AttemptLimit()
+        self.pair_limit = AttemptLimit()
+        self.pairing = Pairing()
         self.admin_hash = admin_hash
         self.dev = owner is None and admin_hash is None
         self._prefix = None if key is None else ("/%s/" % key).encode()
@@ -126,9 +131,9 @@ class App:
         url = urlsplit(path)
         if self.admin_hash:
             agent = ((method == "GET" and (url.path in INSTALLERS or url.path in DOWNLOADS or url.path in self.releases))
-                     or (method == "POST" and url.path in ("/api/enrol", "/api/report")))
+                     or (method == "POST" and url.path in ("/api/enrol", "/api/report", "/api/setup/start", "/api/setup/poll")))
             if not agent:
-                response = self._dashboard(method, url.path, headers, body)
+                response = self._dashboard(method, url.path, headers, body, url.query == "setup")
                 if response is not None:
                     return response
         if method == "GET":
@@ -137,7 +142,8 @@ class App:
             return self._post(url.path, headers, body)
         return fail(404, "not found")
 
-    def _dashboard(self, method, path, headers, body):
+    def _dashboard(self, method, path, headers, body, setup):
+        destination = "/setup" if setup else "/"
         if method == "GET" and path in ("/style.css", "/icon.svg"):
             return None
         session = next((v for item in headers.get("cookie", "").split(";")
@@ -145,7 +151,7 @@ class App:
         with self.session_lock:
             valid = self.sessions.get(session, 0) > monotonic()
         if method == "GET" and path == "/login":
-            return redirect("/") if valid else self._login_page()
+            return redirect(destination) if valid else self._login_page(setup=setup)
         if method == "POST" and path in ("/login", "/logout"):
             if headers.get("origin") not in self.origins:
                 return fail(403, "wrong origin")
@@ -157,7 +163,7 @@ class App:
                 return fail(415, "expected form data")
             status = self.login_limit.check(lambda: self._credentials(body))
             if status:
-                return self._login_page(status)
+                return self._login_page(status, setup)
             token = secrets.token_hex(32)
             with self.session_lock:
                 self.sessions.pop(session, None)
@@ -168,8 +174,10 @@ class App:
                         break
                     del self.sessions[oldest]
                 self.sessions[token] = now + SESSION_SECONDS
-            return redirect("/", COOKIE + token + "; Max-Age=%d" % SESSION_SECONDS)
+            return redirect(destination, COOKIE + token + "; Max-Age=%d" % SESSION_SECONDS)
         if not valid:
+            if method == "GET" and path == "/setup":
+                return redirect("/login?setup")
             if method == "GET" and path in ("/", "/settings"):
                 return redirect("/login")
             return fail(401, "admin login required")
@@ -184,8 +192,11 @@ class App:
         matches = hmac.compare_digest(hashlib.sha256(password.encode()).hexdigest(), self.admin_hash)
         return bool(password) and matches and form.get("username") == ["admin"]
 
-    def _login_page(self, status=200):
+    def _login_page(self, status=200, setup=False):
         page = self._file(self.root / "web/login.html", "text/html; charset=utf-8")
+        if setup:
+            page = page._replace(body=page.body.replace(b'action="/login"', b'action="/login?setup"')
+                                 .replace(b"Sign in to your dashboard", b"Sign in to connect a device"))
         if status == 200 or page.status != 200:
             return page
         message = (b"Too many attempts. Try again in a minute." if status == 429
@@ -201,10 +212,13 @@ class App:
         if path in PAGES:
             name, kind = PAGES[path]
             page = self._file(self.root / "web" / name, kind)
-            if self.admin_hash and path in ("/", "/settings"):
+            if self.admin_hash and path in ("/", "/settings", "/setup"):
                 return page._replace(body=page.body.replace(b"<!--logout-->", (
                     b'<form method="post" action="/logout"><button>Sign out</button></form>')))
             return page
+        if path == "/api/setup/commands":
+            return reply({"commands": {k: v % (self.url, "setup") for k, v in COMMANDS.items()},
+                          "signed": bool(self.sequence)})
         if path == "/api/devices":
             return reply({"now": self.store.clock(), "devices": self.store.devices(self.versions)})
         if path == "/api/settings":
@@ -247,6 +261,8 @@ class App:
             if path == "/api/updates/check":
                 return reply(updates.check(self.release, self.repo, self._token, fetch=self._fetch))
             return self._new_code() if path == "/api/codes" else self._act(match.group(2), match.group(1))
+        if path.startswith("/api/setup/"):
+            return self._setup(path[len("/api/setup/"):], headers, body)
         if path not in ("/api/enrol", "/api/report"):
             return fail(404, "not found")
         if "origin" in headers:  # agents are not browsers
@@ -262,6 +278,31 @@ class App:
                 return fail(429, "too many enrollment attempts")
             return self._enrol(data)
         return self._report(headers, data)
+
+    def _setup(self, action, headers, body):
+        browser = action in ("review", "approve", "deny")
+        if not browser and action not in ("start", "poll"):
+            return fail(404, "not found")
+        if (browser and headers.get("origin") not in self.origins) or (not browser and "origin" in headers):
+            return fail(403, "wrong origin")
+        try:
+            data = json.loads(body.decode()) if len(body) <= 4096 else None
+        except (ValueError, RecursionError):
+            data = None
+        if not isinstance(data, dict):
+            return fail(400, "invalid setup request")
+        if browser:
+            code = data.get("code")
+            if not isinstance(code, str):
+                return fail(400, "missing setup code")
+            status, result = self.pairing.browser(code, action, bool(self.sequence))
+        elif action == "start":
+            if self.pair_limit.check():
+                return fail(429, "too many setup requests")
+            status, result = self.pairing.start(data.get("device"))
+        else:
+            status, result = self.pairing.poll(data, self.store)
+        return reply(result, status)
 
     def _new_code(self):
         code, expires = self.store.new_code()
@@ -295,7 +336,10 @@ class App:
         try:
             if kind != "Bearer":
                 raise UnknownToken()
-            want = self.store.ingest(self.store.device_for_token(token), data)
+            device = self.store.device_for_token(token)
+            want = self.store.ingest(device, data)
+            if "fast" in data:
+                self.pairing.reported(device, data, self.versions)
         except UnknownToken:
             return fail(401, "unknown device")
         except Removed:

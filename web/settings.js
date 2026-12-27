@@ -21,6 +21,10 @@ function deviceBlock(d){
       ["Added",day(d.added_at)],["Last reading",d.last_seen?when(d.last_seen):"None yet"]]));
   const buttons=el("div","buttons start");
   if(d.kind!=="nas"){
+    if(info.signed_release&&d.status!=="retired"&&(!d.agent_update||d.agent_update==="Manual"))
+      buttons.append(button("Enable automatic updates",null,d.id,"upgrade",()=>
+        addDevice("Update "+d.name,"Install over the existing agent to keep its history. "+ADD_TEXT[d.kind],d.kind)));
+    buttons.append(button("Uninstall instructions",null,d.id,"uninstall",()=>uninstallDevice(d)));
     if(d.status==="retired")buttons.append(button("Bring back","primary",d.id,"back",()=>addDevice("Bring back "+d.name,d.kind==="linux"?ADD_TEXT.linux:d.kind==="windows"?"Run this on "+d.name+" in PowerShell opened as administrator.":"Run this in Terminal on "+d.name+".",d.kind)));
     else buttons.append(button("Retire",null,d.id,"retire",()=>ask(d,"retire")))}
   buttons.append(button("Clear history",null,d.id,"clear",()=>ask(d,"clear")));

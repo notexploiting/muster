@@ -49,13 +49,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, response):
         self.send_response(response.status)
-        if response.challenge:
-            self.send_header("WWW-Authenticate", 'Basic realm="Muster"')
+        if response.location:
+            self.send_header("Location", response.location)
+        if response.cookie:
+            self.send_header("Set-Cookie", response.cookie)
+        self.send_header("Referrer-Policy", "same-origin")
         self.send_header("Content-Type", response.content_type)
         self.send_header("Content-Length", str(len(response.body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
         self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(response.body)
@@ -105,6 +108,9 @@ def create(argv):
             raise SystemExit("Generate MUSTER_ADMIN_HASH as described in the README.")
     elif mode == "tailscale" and owner:
         key = os.environ.get("MUSTER_PROXY_KEY", "")
+        admin_hash = os.environ.get("MUSTER_ADMIN_HASH") or None
+        if admin_hash and not re.fullmatch(r"[0-9a-f]{64}", admin_hash):
+            raise SystemExit("Invalid MUSTER_ADMIN_HASH.")
     else:
         raise SystemExit("Set MUSTER_OWNER for Tailscale or choose MUSTER_AUTH=password.")
     if not dev:

@@ -1,5 +1,5 @@
 """Routes and access checks, independent of the HTTP server."""
-import base64, hashlib, hmac, json, re
+import hashlib, hmac, json, re, secrets
 from collections import deque
 from pathlib import Path
 from threading import Lock
@@ -38,7 +38,8 @@ class Response(NamedTuple):
     status: int
     content_type: str
     body: bytes
-    challenge: bool = False
+    location: str = ""
+    cookie: str = ""
 
 
 def reply(data, status=200):
@@ -47,6 +48,16 @@ def reply(data, status=200):
 
 def fail(status, message):
     return reply({"error": message}, status)
+
+
+SESSION_SECONDS = 12 * 60 * 60
+COOKIE = "__Host-muster="
+
+
+def redirect(location, cookie=""):
+    if cookie:
+        cookie += "; Path=/; Secure; HttpOnly; SameSite=Strict"
+    return Response(303, "text/plain", b"", location, cookie)
 
 
 class AttemptLimit:
@@ -77,6 +88,8 @@ class App:
         key, when set, must be the first part of every path. Tailscale Serve adds it, so that nobody can
         reach the port another way and send a made-up login header."""
         self.login_limit = AttemptLimit()
+        self.sessions = {}
+        self.session_lock = Lock()
         self.enrol_limit = AttemptLimit()
         self.admin_hash = admin_hash
         self.dev = owner is None and admin_hash is None
@@ -115,28 +128,69 @@ class App:
             agent = ((method == "GET" and (url.path in INSTALLERS or url.path in DOWNLOADS or url.path in self.releases))
                      or (method == "POST" and url.path in ("/api/enrol", "/api/report")))
             if not agent:
-                auth = headers.get("authorization")
-                status = self.login_limit.check(lambda: self._admin(auth)) if auth else 401
-                if status == 429:
-                    return fail(429, "too many login attempts")
-                if status == 401:
-                    return fail(401, "admin login required")._replace(challenge=True)
+                response = self._dashboard(method, url.path, headers, body)
+                if response is not None:
+                    return response
         if method == "GET":
             return self._get(url.path, parse_qs(url.query))
         if method == "POST":
             return self._post(url.path, headers, body)
         return fail(404, "not found")
 
-    def _admin(self, authorization):
-        scheme, _, encoded = authorization.partition(" ")
-        if scheme.lower() != "basic":
-            return False
+    def _dashboard(self, method, path, headers, body):
+        if method == "GET" and path in ("/style.css", "/icon.svg"):
+            return None
+        session = next((v for item in headers.get("cookie", "").split(";")
+                        for k, _, v in [item.strip().partition("=")] if k == "__Host-muster"), "")
+        with self.session_lock:
+            valid = self.sessions.get(session, 0) > monotonic()
+        if method == "GET" and path == "/login":
+            return redirect("/") if valid else self._login_page()
+        if method == "POST" and path in ("/login", "/logout"):
+            if headers.get("origin") not in self.origins:
+                return fail(403, "wrong origin")
+            if path == "/logout":
+                with self.session_lock:
+                    self.sessions.pop(session, None)
+                return redirect("/login", COOKIE + "; Max-Age=0")
+            if headers.get("content-type", "").split(";")[0] != "application/x-www-form-urlencoded":
+                return fail(415, "expected form data")
+            status = self.login_limit.check(lambda: self._credentials(body))
+            if status:
+                return self._login_page(status)
+            token = secrets.token_hex(32)
+            with self.session_lock:
+                self.sessions.pop(session, None)
+                now = monotonic()
+                while self.sessions:
+                    oldest = next(iter(self.sessions))
+                    if self.sessions[oldest] > now and len(self.sessions) < 64:
+                        break
+                    del self.sessions[oldest]
+                self.sessions[token] = now + SESSION_SECONDS
+            return redirect("/", COOKIE + token + "; Max-Age=%d" % SESSION_SECONDS)
+        if not valid:
+            if method == "GET" and path in ("/", "/settings"):
+                return redirect("/login")
+            return fail(401, "admin login required")
+        return None
+
+    def _credentials(self, body):
         try:
-            user, _, password = base64.b64decode(encoded, validate=True).partition(b":")
+            form = parse_qs(body.decode(), max_num_fields=2, errors="strict")
         except ValueError:
             return False
-        return user == b"admin" and hmac.compare_digest(
-            hashlib.sha256(password).hexdigest(), self.admin_hash)
+        password = form.get("password", [""])[0]
+        matches = hmac.compare_digest(hashlib.sha256(password.encode()).hexdigest(), self.admin_hash)
+        return bool(password) and matches and form.get("username") == ["admin"]
+
+    def _login_page(self, status=200):
+        page = self._file(self.root / "web/login.html", "text/html; charset=utf-8")
+        if status == 200 or page.status != 200:
+            return page
+        message = (b"Too many attempts. Try again in a minute." if status == 429
+                   else b"Incorrect username or password.")
+        return page._replace(status=status, body=page.body.replace(b"<!--error-->", message))
 
     def _get(self, path, query):
         if path in self.releases:
@@ -146,7 +200,11 @@ class App:
             return Response(200, "application/json", self.releases[path])
         if path in PAGES:
             name, kind = PAGES[path]
-            return self._file(self.root / "web" / name, kind)
+            page = self._file(self.root / "web" / name, kind)
+            if self.admin_hash and path in ("/", "/settings"):
+                return page._replace(body=page.body.replace(b"<!--logout-->", (
+                    b'<form method="post" action="/logout"><button>Sign out</button></form>')))
+            return page
         if path == "/api/devices":
             return reply({"now": self.store.clock(), "devices": self.store.devices(self.versions)})
         if path == "/api/settings":
@@ -158,7 +216,7 @@ class App:
             found = self._file(self.root / "agent" / INSTALLERS[path], "text/plain; charset=utf-8")
             return found._replace(body=found.body.replace(
                 b"__MUSTER_URL__", self.url.encode()).replace(
-                b"__MUSTER_AUTH__", b"password" if self.admin_hash else b"tailscale"))
+                b"__MUSTER_AUTH__", b"password" if self.admin_hash and not self.owner else b"tailscale"))
         if path in DOWNLOADS:
             return Response(200, "application/gzip", self.bundles[DOWNLOADS[path]])
         match = DEVICE.match(path)

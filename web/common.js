@@ -22,6 +22,7 @@ const LABEL={online:["good","Online"],offline:["crit","Offline"],waiting:["wait"
 
 async function getJSON(url,options){
   const r=await fetch(url,Object.assign({cache:"no-store",signal:AbortSignal.timeout(15000)},options));
+  if(r.status===401)location.replace("/login");
   if(!r.ok)throw new Error("HTTP "+r.status);
   return r.json()}
 const post=url=>getJSON(url,{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});

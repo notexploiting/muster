@@ -59,8 +59,10 @@ Run the reverse proxy on the server host. Give the server a private DNS name and
 the accounts running the agents. This setup builds from source and uses one administrator.
 The hub allows 20 failed passwords and 20 enrollment attempts per minute across the
 installation. If locked out, wait one minute. Device reports continue during a lockout.
-HTTP Basic authentication has no logout button. Use a private browser window and close
-all private windows when finished.
+Sign in as `admin` using the generated password. Choose **Sign out** on the dashboard
+or in Settings to end that browser session. Sessions expire after 12 hours or when the
+hub restarts. HTTP Basic authentication is no longer accepted. Agents keep using
+their existing device tokens.
 
 If you used Quick start, skip to **Forward HTTPS** below. To set up manually with
 Python 3.9 or newer on the server, copy the committed build files to a **new** server directory. Use a separate
@@ -100,6 +102,26 @@ Open the HTTPS address and sign in as `admin`. The installer and agent downloads
 available to anyone on this network. Enrollment requires a single-use code and reports
 require a device token. Skip to [Add a device](#add-a-device).
 See [Update](#update) for source builds.
+
+## Optional dashboard password with Tailscale
+
+Tailscale installations keep their existing owner check. To also require a dashboard
+password, use a hub build and Compose file with sign-in support. Over SSH, run
+`openssl rand -hex 32` and save the result in a password manager. Run the following
+in Bash to calculate its hash without recording the password in shell history.
+
+```bash
+read -rsp 'Generated password: ' password
+echo
+printf '%s' "$password" | sha256sum
+unset password
+```
+
+In the server's `.env`, set `MUSTER_ADMIN_HASH` to the first 64 characters of the
+hash output. Keep the owner, proxy key and URL unchanged. Recreate the hub with
+the same Compose project and volume. Verify that opening the dashboard in a private
+window requires signing in as `admin`. An empty hash leaves Tailscale as the only
+sign-in check. Agents still need Tailscale access.
 
 ## Tailscale setup
 

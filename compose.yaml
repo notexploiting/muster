@@ -6,6 +6,7 @@ services:
       - "127.0.0.1:8787:8787"          # server loopback only; Tailscale Serve brings it to your devices
     environment:
       MUSTER_URL: ${MUSTER_URL:?Set MUSTER_URL in the .env file}
+      MUSTER_ADMIN_HASH: ${MUSTER_ADMIN_HASH:-}
       MUSTER_OWNER: ${MUSTER_OWNER:?Set MUSTER_OWNER in the .env file}
       MUSTER_PROXY_KEY: ${MUSTER_PROXY_KEY:?Set MUSTER_PROXY_KEY in the .env file}
       MUSTER_NAS: ${MUSTER_NAS:-1}

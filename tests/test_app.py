@@ -322,6 +322,7 @@ class DevServerTest(unittest.TestCase):
         with mock.patch.dict(os.environ, env, clear=True):
             self.httpd = server.create(["--dev"])
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.addCleanup(self.httpd.app.store.db.close)
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
         self.url = "http://127.0.0.1:%d" % self.httpd.server_address[1]
@@ -340,7 +341,7 @@ class DevServerTest(unittest.TestCase):
         self.assertEqual((status, json.loads(body)["devices"]), (200, []))
         self.assertEqual(headers["Cache-Control"], "no-store")
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
-        self.assertEqual(headers["Content-Security-Policy"], "default-src 'self'; frame-ancestors 'none'")
+        self.assertEqual(headers["Content-Security-Policy"], "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
         self.assertEqual(headers["X-Frame-Options"], "DENY")  # no other site may frame the buttons
 
     def test_other_host_refused(self):

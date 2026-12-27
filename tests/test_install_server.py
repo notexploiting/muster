@@ -107,6 +107,13 @@ class InstallServerTest(unittest.TestCase):
         self.assertEqual(self.made()[-1], "docker compose -p muster-private -f compose.private.yaml up -d --build")
         self.assertFalse(self.made(("tailscale",)))
 
+    @unittest.skipUnless(os.name == "posix", "requires /bin/sh and Unix file permissions")
+    def test_tailscale_source_with_dashboard_password(self):
+        self.source_install("MUSTER_IMAGE=muster:local\nMUSTER_PROXY_KEY=example\n"
+                            "MUSTER_OWNER=you@example.com\nMUSTER_ADMIN_HASH=example")
+        self.assertIn("docker compose -p muster up -d", self.made())
+        self.assertEqual(len(self.made(("tailscale",))), 1)
+
     def test_tailscale_source_install(self):
         self.source_install("MUSTER_IMAGE=muster:local\nMUSTER_PROXY_KEY=example")
         self.assertEqual(self.made()[-3:-1], ["docker build --tag muster:local .", "docker compose -p muster up -d"])
